@@ -11,6 +11,7 @@ from pathlib import Path
 class DimSettings:
     enabled: bool = True
     opacity: int = 70           # % visible for background windows (30–100)
+    per_monitor: bool = False   # keep the top window of EVERY monitor bright, not just the active one
 
 
 @dataclass

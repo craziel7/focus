@@ -98,3 +98,15 @@ def test_portal_offset_monitors_bottom_aligned():
     land, port = (0, 840, 1920, 1920), (1920, 0, 3000, 1920)   # bottoms aligned
     assert wt(500, 840, [land, port]) == (500, 1919 - 5)
     assert wt(2400, 0, [land, port]) == (2400, 1919 - 5)
+
+
+def test_top_window_per_monitor():
+    from focus.logic import top_window_per_monitor
+    mons = [LAND, PORT]
+    wins = [(1, (2000, 100, 2900, 900)),   # top of z-order, on the portrait screen
+            (2, (100, 100, 900, 700)),     # next, on the landscape screen
+            (3, (200, 200, 1000, 800))]    # behind window 2
+    assert top_window_per_monitor(wins, mons) == [2, 1]
+    assert top_window_per_monitor(wins[:1], mons) == [None, 1]
+    # a window straddling both screens counts where its centre is
+    assert top_window_per_monitor([(9, (1500, 0, 2500, 800))], mons) == [None, 9]

@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Dim background windows** | Only the window you're working in stays bright. Everything else fades back. |
+| **Dim background windows** | Only the window you're working in stays bright. Everything else fades back. With two screens you can keep one window bright on each. |
 | **Side-scroll your desktop** | Scroll the wheel at the bottom edge of a monitor and all windows slide left or right, like a giant canvas. |
 | **Cursor portal** | Leave the left edge of your screen, appear on the right. Pac-Man for your mouse. |
 

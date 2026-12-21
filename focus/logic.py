@@ -65,6 +65,22 @@ def wrap_target_monitors(x: int, y: int, monitors: list[Rect], edge: int = 1, of
     return (nx, ny) if (nx, ny) != (x, y) else None
 
 
+def top_window_per_monitor(windows: list[tuple[int, Rect]], monitors: list[Rect]) -> list[int | None]:
+    """For each monitor, the first (top-most) window whose centre lies on it.
+
+    `windows` must be in z-order, top first (as EnumWindows returns them).
+    """
+    out: list[int | None] = []
+    for m in monitors:
+        pick = None
+        for hwnd, (l, t, r, b) in windows:
+            if _contains(m, (l + r) // 2, (t + b) // 2):
+                pick = hwnd
+                break
+        out.append(pick)
+    return out
+
+
 def clamp_into(x: int, y: int, rect: Rect, margin: int = 2) -> tuple[int, int]:
     left, top, right, bottom = rect
     return (min(max(x, left + margin), right - 1 - margin),

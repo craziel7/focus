@@ -69,7 +69,7 @@ def make_icon(active: bool):
 class FocusApp:
     def __init__(self):
         self.s = config.load()
-        self.dimmer = Dimmer(self.s.dim.opacity)
+        self.dimmer = Dimmer(self.s.dim.opacity, self.s.dim.per_monitor)
         self.scroll = SideScroll(self.s.scroll.step, self.s.scroll.zone)
         self.portal = Portal(self.s.portal.horizontal, self.s.portal.vertical, self.s.portal.while_dragging)
         self.icon = None
@@ -90,6 +90,11 @@ class FocusApp:
 
     def toggle_portal(self, *_):
         self._set(self.portal, self.s.portal, not self.portal.enabled)
+
+    def toggle_per_monitor(self, *_):
+        self.s.dim.per_monitor = not self.s.dim.per_monitor
+        self.dimmer.set_per_monitor(self.s.dim.per_monitor)
+        config.save(self.s)
 
     def toggle_portal_axis(self, axis: str):
         setattr(self.s.portal, axis, not getattr(self.s.portal, axis))
@@ -154,6 +159,8 @@ class FocusApp:
             Item(f"Dim background windows\t{pretty(hk.toggle_dim)}", self.toggle_dim,
                  checked=lambda _i: self.dimmer.enabled, default=True),
             Item("Dim strength", Menu(*[opacity_item(p) for p in OPACITY_PRESETS])),
+            Item("One bright window per monitor", self.toggle_per_monitor,
+                 checked=lambda _i: self.s.dim.per_monitor),
             Item(f"Side-scroll windows\t{pretty(hk.toggle_scroll)}", self.toggle_scroll,
                  checked=lambda _i: self.scroll.enabled),
             Item(f"Cursor portal\t{pretty(hk.toggle_portal)}", self.toggle_portal,
