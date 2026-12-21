@@ -1,5 +1,5 @@
 # Focus
-
+![Focus dims everything behind the active window](docs/demo.gif)
 **Three small superpowers for your Windows desktop, in one tray app.**
 
 | | |
