@@ -123,3 +123,32 @@ def bring_into_view(rect: Rect, bounds: Rect, margin: int = 40) -> tuple[int, in
     elif top >= vb:
         nt = vb - h - margin
     return (nl, nt) if (nl, nt) != (left, top) else None
+
+
+def needs_restore(saved: Rect, current: Rect | None, iconic: bool, zoomed: bool) -> bool:
+    """Should a locked window be put back? Minimizing is allowed; maximizing and moving are not."""
+    if iconic or current is None:
+        return False
+    return zoomed or tuple(current) != tuple(saved)
+
+
+_MODS = {"ctrl": 0x0002, "alt": 0x0001, "shift": 0x0004, "win": 0x0008, "cmd": 0x0008}
+
+
+def parse_hotkey(combo: str) -> tuple[int, int]:
+    """'<ctrl>+<alt>+l' → (Windows modifier flags, virtual-key code) for RegisterHotKey.
+    Uses the physical key, so it works with any keyboard layout (and AltGr layouts)."""
+    mods, vk = 0, None
+    for part in combo.lower().replace(" ", "").split("+"):
+        name = part.strip("<>")
+        if name in _MODS:
+            mods |= _MODS[name]
+        elif len(name) == 1 and (name.isalpha() or name.isdigit()) and name.isascii():
+            vk = ord(name.upper())
+        elif name.startswith("f") and name[1:].isdigit() and 1 <= int(name[1:]) <= 24:
+            vk = 0x70 + int(name[1:]) - 1
+        else:
+            raise ValueError(f"unknown key {part!r} in hotkey {combo!r}")
+    if vk is None or not mods:
+        raise ValueError(f"hotkey {combo!r} needs a modifier and a key")
+    return mods, vk

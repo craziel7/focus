@@ -110,3 +110,33 @@ def test_top_window_per_monitor():
     assert top_window_per_monitor(wins[:1], mons) == [None, 1]
     # a window straddling both screens counts where its centre is
     assert top_window_per_monitor([(9, (1500, 0, 2500, 800))], mons) == [None, 9]
+
+
+def test_lock_needs_restore():
+    from focus.logic import needs_restore
+    saved = (100, 100, 900, 700)
+    assert not needs_restore(saved, saved, iconic=False, zoomed=False)         # untouched
+    assert needs_restore(saved, (150, 100, 950, 700), False, False)            # dragged
+    assert needs_restore(saved, (100, 100, 1000, 700), False, False)           # resized
+    assert needs_restore(saved, saved, iconic=False, zoomed=True)              # maximized
+    assert not needs_restore(saved, (-32000, -32000, -31840, -31972), True, False)  # minimized is fine
+    assert not needs_restore(saved, None, False, False)                        # window gone
+
+
+def test_config_has_lock_hotkey(tmp_path):
+    p = tmp_path / "c.json"
+    s = config.load(p)
+    assert s.hotkeys.lock_window == "<ctrl>+<alt>+l"
+    config.save(s, p)
+    assert json.loads(p.read_text())["hotkeys"]["lock_window"] == "<ctrl>+<alt>+l"
+
+
+def test_parse_hotkey_any_layout():
+    import pytest
+    from focus.logic import parse_hotkey
+    assert parse_hotkey("<ctrl>+<alt>+l") == (0x0003, ord("L"))
+    assert parse_hotkey("<ctrl>+<shift>+f9") == (0x0006, 0x78)
+    assert parse_hotkey("<win>+<alt>+5") == (0x0009, ord("5"))
+    for bad in ("l", "<ctrl>+<alt>", "<ctrl>+ø", "<ctrl>+<alt>+space"):
+        with pytest.raises(ValueError):
+            parse_hotkey(bad)

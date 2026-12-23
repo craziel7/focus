@@ -6,13 +6,16 @@ import logging
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 from . import __version__, config
 from . import winapi as w
 from .dimmer import Dimmer
+from .hotkeys import Hotkeys
 from .portal import Portal
 from .sidescroll import SideScroll, reset_into_view
+from .winlock import WindowLock
 
 log = logging.getLogger("focus")
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -70,7 +73,10 @@ class FocusApp:
     def __init__(self):
         self.s = config.load()
         self.dimmer = Dimmer(self.s.dim.opacity, self.s.dim.per_monitor)
-        self.scroll = SideScroll(self.s.scroll.step, self.s.scroll.zone)
+        self.lock = WindowLock()
+        self.lock.on_auto_unlock = self._on_auto_unlock
+        self.lock.on_change = self._refresh_menu
+        self.scroll = SideScroll(self.s.scroll.step, self.s.scroll.zone, self.lock.is_locked)
         self.portal = Portal(self.s.portal.horizontal, self.s.portal.vertical, self.s.portal.while_dragging)
         self.icon = None
         self.hotkeys = None
@@ -108,11 +114,48 @@ class FocusApp:
 
     def reset(self, *_):
         self.dimmer.restore_all()
-        moved = reset_into_view()
+        moved = reset_into_view(self.lock)
         if self.dimmer.enabled:
             self.dimmer.refresh()
+        self._notify(f"Windows restored. {moved} brought back on screen.")
+
+    # window lock ---------------------------------------------------------
+    def _notify(self, text: str):
         if self.icon:
-            self.icon.notify(f"Windows restored. {moved} brought back on screen.", APP_NAME)
+            try:
+                self.icon.notify(text, APP_NAME)
+            except Exception:
+                log.exception("notify failed")
+
+    def toggle_lock_active(self, *_):
+        hwnd = w.user32.GetForegroundWindow()
+        root = w.user32.GetAncestor(hwnd, w.GA_ROOTOWNER) if hwnd else None
+        if not root or not w.is_app_window(root):
+            self._notify("Click the window you want to lock first, then press the hotkey.")
+            return
+        title = w.window_title(root)
+        locked = self.lock.toggle(root)
+        self._notify(f"🔒 Locked: {title}" if locked else f"🔓 Unlocked: {title}")
+        self._refresh_menu()
+
+    def _on_auto_unlock(self, title: str):
+        self._notify(f"Unlocked “{title}”: the app keeps moving itself.")
+        self._refresh_menu()
+
+    def _unlock(self, hwnd):
+        self.lock.unlock(hwnd)
+        self._refresh_menu()
+
+    def unlock_all(self, *_):
+        self.lock.unlock_all()
+        self._refresh_menu()
+
+    def _refresh_menu(self):
+        if self.icon:
+            try:
+                self.icon.update_menu()
+            except Exception:
+                log.exception("menu update failed")
 
     def toggle_autostart(self, *_):
         set_autostart(not autostart_enabled())
@@ -127,7 +170,7 @@ class FocusApp:
             self.icon.stop()
 
     def shutdown(self):
-        for tool in (self.dimmer, self.scroll, self.portal):
+        for tool in (self.dimmer, self.scroll, self.portal, self.lock):
             try:
                 tool.stop()
             except Exception:
@@ -171,6 +214,7 @@ class FocusApp:
                 Item("Top ↔ bottom", lambda *_: self.toggle_portal_axis("vertical"),
                      checked=lambda _i: self.s.portal.vertical))),
             Menu.SEPARATOR,
+            Item("Locked windows", Menu(self._lock_items)),
             Item(f"Reset all windows\t{pretty(hk.reset)}", self.reset),
             Item("Start with Windows", self.toggle_autostart, checked=lambda _i: autostart_enabled()),
             Item("Open settings file", self.open_settings),
@@ -178,23 +222,35 @@ class FocusApp:
             Item("Quit", self.quit),
         ), pystray
 
+    def _lock_items(self):
+        from pystray import MenuItem as Item, Menu
+        hk = self.s.hotkeys.lock_window.replace("<", "").replace(">", "").title()
+        locked = self.lock.locked()
+        if not locked:
+            return (Item(f"None. Press {hk} on a window to lock it", None, enabled=False),)
+        items = [Item(f"🔒 {title[:50]}", (lambda h: lambda *_: self._unlock(h))(hwnd)) for hwnd, title in locked]
+        return (*items, Menu.SEPARATOR,
+                Item("Click a window above to unlock it", None, enabled=False),
+                Item("Unlock all", self.unlock_all))
+
     def run(self):
-        from pynput import keyboard
         w.enable_dpi_awareness()
         atexit.register(self.shutdown)  # windows get restored even on unexpected exit
         for tool, sec in ((self.dimmer, self.s.dim), (self.scroll, self.s.scroll), (self.portal, self.s.portal)):
             if sec.enabled:
                 tool.start()
         hk = self.s.hotkeys
-        try:
-            self.hotkeys = keyboard.GlobalHotKeys({hk.toggle_dim: self.toggle_dim, hk.toggle_scroll: self.toggle_scroll,
-                                                   hk.toggle_portal: self.toggle_portal, hk.reset: self.reset})
-            self.hotkeys.start()
-        except ValueError:
-            log.exception("bad hotkey in settings; hotkeys disabled")
+        self.hotkeys = Hotkeys({hk.toggle_dim: self.toggle_dim, hk.toggle_scroll: self.toggle_scroll,
+                                hk.toggle_portal: self.toggle_portal, hk.reset: self.reset,
+                                hk.lock_window: self.toggle_lock_active})
+        self.hotkeys.start()
         menu, pystray = self._menu()
         self.icon = pystray.Icon(APP_NAME, make_icon(False), "Focus", menu)
         self._update_icon()
+        if self.hotkeys.failed:
+            threading.Timer(3, lambda: self._notify(
+                "These shortcuts are used by another program: " + ", ".join(self.hotkeys.failed)
+                + ". Change them in Open settings file.")).start()
         self.icon.run()
 
 

@@ -1,12 +1,13 @@
 # Focus
 ![Focus dims everything behind the active window](docs/demo.gif)
-**Three small superpowers for your Windows desktop, in one tray app.**
+**Four small superpowers for your Windows desktop, in one tray app.**
 
 | | |
 |---|---|
 | **Dim background windows** | Only the window you're working in stays bright. Everything else fades back. With two screens you can keep one window bright on each. |
 | **Side-scroll your desktop** | Scroll the wheel at the bottom edge of a monitor and all windows slide left or right, like a giant canvas. |
 | **Cursor portal** | Leave the left edge of your screen, appear on the right. Pac-Man for your mouse. |
+| **Lock a window in place** | Press `Ctrl+Alt+L` and the window can't be dragged, resized, snapped or maximized until you unlock it. Minimizing still works. |
 
 Free and open source (MIT). Windows 10 and 11.
 
@@ -25,9 +26,10 @@ A small icon appears in the tray next to the clock. Right-click it for everythin
 | `Ctrl+Alt+F` | Dimming on/off |
 | `Ctrl+Alt+S` | Side-scroll on/off |
 | `Ctrl+Alt+W` | Cursor portal on/off |
+| `Ctrl+Alt+L` | Lock / unlock the active window's position and size |
 | `Ctrl+Alt+R` | Reset: every window fully visible and back on screen |
 
-Change them, and everything else, in **tray menu → Open settings file**
+Shortcuts work with any keyboard layout. Change them, and everything else, in **tray menu → Open settings file**
 (`%APPDATA%\Focus\config.json`), then restart Focus.
 
 ## Safe by design
@@ -36,6 +38,8 @@ Change them, and everything else, in **tray menu → Open settings file**
   so it works with everything (Chrome, games, video players) and nothing can be left half-transparent.
 - Dimming never goes below 30% visibility, so the background never goes dark.
 - **Reset** (`Ctrl+Alt+R`) pulls any window that slid off-screen back into view.
+- Locked windows are listed in **tray menu → Locked windows**; click one to unlock it. Side-scroll leaves them where they are.
+  If an app keeps moving its own window, Focus unlocks it rather than fighting it.
 - Event-driven: about 0% CPU while idle. Works with multiple monitors and high-DPI scaling.
 - No network access, no telemetry. A log is kept locally in `%APPDATA%\Focus\focus.log`.
 

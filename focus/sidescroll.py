@@ -13,8 +13,9 @@ log = logging.getLogger(__name__)
 
 
 class SideScroll:
-    def __init__(self, step: int, zone: int):
+    def __init__(self, step: int, zone: int, is_locked=lambda _h: False):
         self.step, self.zone = step, zone
+        self.is_locked = is_locked  # locked windows stay where they are
         self.enabled = False
         self._q: queue.Queue[int] = queue.Queue()
         self._listener = None
@@ -50,13 +51,14 @@ class SideScroll:
                 dx += self._q.get_nowait()
             if dx and self.enabled:
                 try:
-                    shift_all(dx)
+                    shift_all(dx, self.is_locked)
                 except Exception:
                     log.exception("shift failed")
 
 
-def shift_all(dx: int):
-    wins = [(h, w.window_rect(h)) for h in w.app_windows() if not w.user32.IsZoomed(h)]
+def shift_all(dx: int, is_locked=lambda _h: False):
+    wins = [(h, w.window_rect(h)) for h in w.app_windows()
+            if not w.user32.IsZoomed(h) and not is_locked(h)]
     wins = [(h, r) for h, r in wins if r]
     if not wins:
         return
@@ -69,7 +71,7 @@ def shift_all(dx: int):
         w.user32.EndDeferWindowPos(hdwp)
 
 
-def reset_into_view() -> int:
+def reset_into_view(lock=None) -> int:
     """Pull back any window that isn't on any monitor — off-screen or in a gap
     between monitors of different sizes (e.g. beside a portrait screen). Returns how many moved."""
     moved = 0
@@ -78,7 +80,10 @@ def reset_into_view() -> int:
         if not r or w.visible_on_any_monitor(r):
             continue
         target = place_inside(r, w.nearest_work_area(r))
-        if target != (r[0], r[1]):
+        if target != (r[0], r[1]) and lock is not None and lock.is_locked(hwnd):
+            lock.move_to(hwnd, *target)  # stays locked, at its new on-screen spot
+            moved += 1
+        elif target != (r[0], r[1]):
             hdwp = w.user32.BeginDeferWindowPos(1)
             hdwp = w.user32.DeferWindowPos(hdwp, hwnd, None, target[0], target[1], 0, 0,
                                            w.SWP_NOSIZE | w.SWP_NOZORDER | w.SWP_NOACTIVATE)

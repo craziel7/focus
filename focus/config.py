@@ -35,6 +35,7 @@ class Hotkeys:
     toggle_scroll: str = "<ctrl>+<alt>+s"
     toggle_portal: str = "<ctrl>+<alt>+w"
     reset: str = "<ctrl>+<alt>+r"
+    lock_window: str = "<ctrl>+<alt>+l"
 
 
 @dataclass

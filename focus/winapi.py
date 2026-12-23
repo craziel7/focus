@@ -49,6 +49,14 @@ WINEVENT_OUTOFCONTEXT = 0x0000
 WINEVENT_SKIPOWNPROCESS = 0x0002
 OBJID_WINDOW = 0
 WM_QUIT = 0x0012
+WM_CANCELMODE = 0x001F
+WM_TIMER = 0x0113
+SW_RESTORE = 9
+SWP_ASYNCWINDOWPOS = 0x4000
+EVENT_SYSTEM_MOVESIZESTART = 0x000A
+EVENT_SYSTEM_MOVESIZEEND = 0x000B
+EVENT_OBJECT_DESTROY = 0x8001
+EVENT_OBJECT_LOCATIONCHANGE = 0x800B
 ERROR_ALREADY_EXISTS = 183
 
 SYSTEM_CLASSES = {
@@ -93,6 +101,13 @@ if IS_WINDOWS:
         "IsZoomed": ([wintypes.HWND], wintypes.BOOL),
         "GetClassNameW": ([wintypes.HWND, wintypes.LPWSTR, ctypes.c_int], ctypes.c_int),
         "GetWindowTextLengthW": ([wintypes.HWND], ctypes.c_int),
+        "GetWindowTextW": ([wintypes.HWND, wintypes.LPWSTR, ctypes.c_int], ctypes.c_int),
+        "SetTimer": ([wintypes.HWND, ctypes.c_size_t, wintypes.UINT, wintypes.LPVOID], ctypes.c_size_t),
+        "KillTimer": ([wintypes.HWND, ctypes.c_size_t], wintypes.BOOL),
+        "RegisterHotKey": ([wintypes.HWND, ctypes.c_int, wintypes.UINT, wintypes.UINT], wintypes.BOOL),
+        "UnregisterHotKey": ([wintypes.HWND, ctypes.c_int], wintypes.BOOL),
+        "PostMessageW": ([wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM], wintypes.BOOL),
+        "PeekMessageW": ([ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT, wintypes.UINT], wintypes.BOOL),
         "GetForegroundWindow": ([], wintypes.HWND),
         "GetWindow": ([wintypes.HWND, wintypes.UINT], wintypes.HWND),
         "GetWindowRect": ([wintypes.HWND, ctypes.POINTER(RECT)], wintypes.BOOL),
@@ -195,6 +210,20 @@ def window_pid(hwnd) -> int:
     pid = wintypes.DWORD(0)
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
     return pid.value
+
+
+def window_owner_ids(hwnd) -> tuple[int, int]:
+    """(process id, thread id) of the thread that created the window."""
+    pid = wintypes.DWORD(0)
+    tid = user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value, tid
+
+
+def window_title(hwnd) -> str:
+    n = user32.GetWindowTextLengthW(hwnd)
+    buf = ctypes.create_unicode_buffer(n + 1)
+    user32.GetWindowTextW(hwnd, buf, n + 1)
+    return buf.value or "(untitled)"
 
 
 def exstyle(hwnd) -> int:
